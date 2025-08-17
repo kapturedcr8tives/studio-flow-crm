@@ -333,6 +333,64 @@ export function createLeadsRouter(options = {}) {
     }
   });
 
+  // Alias that matches a literal colon in the path: /score:recompute
+  router.post('/score\:recompute', requireAuth, requireRole(['superadmin','designer']), async (req, res) => {
+    try {
+      const { status, owner_id, weights } = req.body || {};
+      if (hasDB) {
+        const where = [];
+        const params = [];
+        if (status) { params.push(status); where.push(`status = $${params.length}`); }
+        if (owner_id) { params.push(owner_id); where.push(`owner_id = $${params.length}`); }
+        const sql = `SELECT id FROM leads ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC LIMIT 1000`;
+        const r = await dbQuery(sql, params);
+        const batchId = uuid();
+        let updated = 0;
+        try { io?.emit && io.emit('lead.score.batch.started', { batchId, total: r.rows.length }); } catch {}
+        let processed = 0;
+        for (const row of r.rows) {
+          const lr = await dbQuery('SELECT * FROM leads WHERE id = $1', [row.id]);
+          const ir = await dbQuery('SELECT * FROM lead_interactions WHERE lead_id = $1', [row.id]);
+          const result = computeLeadScore(lr.rows[0], ir.rows, weights);
+          await dbQuery(
+            `INSERT INTO lead_scores(lead_id, score, band, explain, features)
+             VALUES($1,$2,$3,$4,$5)
+             ON CONFLICT (lead_id) DO UPDATE SET score = EXCLUDED.score, band = EXCLUDED.band, explain = EXCLUDED.explain, features = EXCLUDED.features, computed_at = NOW()`,
+            [row.id, result.score, result.band, result.explain, result.features]
+          );
+          updated++; processed++;
+          try {
+            io?.emit && io.emit('lead.score.updated', { leadId: row.id, score: result.score, band: result.band });
+            io?.emit && io.emit('lead.score.progress', { batchId, processed, total: r.rows.length });
+          } catch {}
+        }
+        return res.json({ data: { updated, batchId } });
+      }
+      // Memory fallback
+      const { status: s, owner_id: o } = req.body || {};
+      const list = LEADS.filter((l) => (!s || l.status === s) && (!o || l.owner_id === o));
+      const batchId = uuid();
+      let updated = 0;
+      try { io?.emit && io.emit('lead.score.batch.started', { batchId, total: list.length }); } catch {}
+      let processed = 0;
+      for (const l of list) {
+        const interactions = LEAD_INTERACTIONS.filter((i) => i.lead_id === l.id);
+        const result = computeLeadScore(l, interactions, req.body?.weights);
+        const idx = LEAD_SCORES.findIndex((s0) => s0.lead_id === l.id);
+        const rec = { id: uuid(), lead_id: l.id, computed_at: new Date().toISOString(), ...result };
+        if (idx === -1) LEAD_SCORES.push(rec); else LEAD_SCORES[idx] = { ...LEAD_SCORES[idx], ...rec };
+        updated++; processed++;
+        try {
+          io?.emit && io.emit('lead.score.updated', { leadId: l.id, score: result.score, band: result.band });
+          io?.emit && io.emit('lead.score.progress', { batchId, processed, total: list.length });
+        } catch {}
+      }
+      return res.json({ data: { updated, batchId } });
+    } catch {
+      return res.status(500).json({ error: 'Failed to batch recompute scores' });
+    }
+  });
+
   // Suggest weights (AI) — optional, falls back to defaults if not configured
   router.post('/weights/suggest', requireAuth, requireRole(['superadmin','designer']), async (req, res) => {
     try {
