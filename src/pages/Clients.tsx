@@ -165,10 +165,12 @@ const Clients = () => {
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
-            <Button className="bg-primary text-primary-foreground" onClick={() => setOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Client
-            </Button>
+            {!open && (
+              <Button className="bg-primary text-primary-foreground" onClick={() => setOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Client
+              </Button>
+            )}
             <DialogContent className="max-w-xl">
               <DialogHeader>
                 <DialogTitle>New Client</DialogTitle>

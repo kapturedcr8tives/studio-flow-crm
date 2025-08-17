@@ -178,10 +178,12 @@ const Projects = () => {
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
-            <Button className="bg-primary text-primary-foreground" onClick={() => setOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              New Project
-            </Button>
+            {!open && (
+              <Button className="bg-primary text-primary-foreground" onClick={() => setOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                New Project
+              </Button>
+            )}
             <DialogContent className="max-w-xl">
               <DialogHeader>
                 <DialogTitle>New Project</DialogTitle>

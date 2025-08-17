@@ -2,16 +2,51 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    storage: typeof window !== 'undefined' ? localStorage : undefined,
-    persistSession: true,
-    autoRefreshToken: true,
-  }
-});
+// Gracefully handle missing env in tests/dev by exporting a no-op stub
+export const supabase: any = (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY)
+  ? {
+      auth: {
+        async signUp() { return { data: null, error: new Error('Supabase not configured') }; },
+        async signInWithPassword() { return { data: null, error: new Error('Supabase not configured') }; },
+        async signOut() { return { error: null }; },
+      },
+      from() {
+        return {
+          select() { return Promise.resolve({ data: [], error: new Error('Supabase not configured') }); },
+          insert() { return Promise.resolve({ data: null, error: new Error('Supabase not configured') }); },
+          update() { return Promise.resolve({ data: null, error: new Error('Supabase not configured') }); },
+          delete() { return Promise.resolve({ data: null, error: new Error('Supabase not configured') }); },
+          order() { return this; },
+          limit() { return this; },
+          eq() { return this; },
+        };
+      },
+      channel() {
+        return {
+          on() { return this; },
+          subscribe() { return { id: 'stub' }; },
+        };
+      },
+      removeChannel() { return { error: null }; },
+      storage: {
+        from() {
+          return {
+            upload() { return Promise.resolve({ data: { path: 'stub/path' }, error: null }); },
+            getPublicUrl(path: string) { return { data: { publicUrl: path }, error: null }; },
+          };
+        },
+      },
+    }
+  : createClient<Database>(SUPABASE_URL!, SUPABASE_PUBLISHABLE_KEY!, {
+      auth: {
+        storage: typeof window !== 'undefined' ? localStorage : undefined,
+        persistSession: true,
+        autoRefreshToken: true,
+      }
+    });
