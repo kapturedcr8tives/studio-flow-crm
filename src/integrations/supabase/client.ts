@@ -8,10 +8,47 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as strin
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    storage: typeof window !== 'undefined' ? localStorage : undefined,
-    persistSession: true,
-    autoRefreshToken: true,
-  }
-});
+// Provide a resilient fallback if env is not configured (local/dev/tests)
+function createStubClient() {
+	const noop = async (..._args: unknown[]) => ({ data: null, error: null });
+	return {
+		from() {
+			return {
+				select() {
+					return {
+						order() {
+							return {
+								limit: async () => ({ data: [], error: null }),
+							};
+						},
+					};
+				},
+			};
+		},
+		channel() {
+			return {
+				on() { return this; },
+				subscribe() { return {}; },
+			};
+		},
+		removeChannel: () => {},
+		storage: {
+			from() {
+				return {
+					upload: async (_key: string, _file: File) => ({ data: { path: 'mock/path' }, error: null }),
+					getPublicUrl: (_p: string) => ({ data: { publicUrl: 'http://localhost/mock' } }),
+				};
+			},
+		},
+	} as unknown as ReturnType<typeof createClient<Database>>;
+}
+
+export const supabase = (SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY)
+	? createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+		auth: {
+			storage: typeof window !== 'undefined' ? localStorage : undefined,
+			persistSession: true,
+			autoRefreshToken: true,
+		},
+	})
+	: createStubClient();

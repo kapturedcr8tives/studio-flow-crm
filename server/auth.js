@@ -1,6 +1,6 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { query as dbQuery, getPool } from './db/client.js';
 import { v4 as uuid } from 'uuid';
 
