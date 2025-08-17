@@ -15,6 +15,7 @@ import productsRouter from './routes/products.js';
 import priceRulesRouter from './routes/priceRules.js';
 import { createLeadsRouter } from './routes/leads.js';
 import createTasksRouter from './routes/tasks.js';
+import clientsRouter from './routes/clients.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
@@ -220,6 +221,7 @@ const LEAD_SCORES = [];
 // Mount modular Leads router (after in-memory stores so they can be shared in dev mode)
 app.use('/api/leads', createLeadsRouter({ io, memory: { LEADS, LEAD_INTERACTIONS, LEAD_SCORES } }));
 app.use('/api/tasks', createTasksRouter({ memory: { TASKS } }));
+app.use('/api/clients', clientsRouter);
 
 // Compute a simple lead score based on heuristic rules with optional weights
 // weights: {
