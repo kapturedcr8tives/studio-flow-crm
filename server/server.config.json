@@ -1,0 +1,9 @@
+{
+  "cors": {
+    "origin": "*",
+    "credentials": true
+  },
+  "logging": {
+    "format": ":method :url :status :res[content-length] - :response-time ms"
+  }
+}
